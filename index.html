@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>CryptoFlow Income</title>
+
+  <!-- Ad Network SDK Script -->
+  <script src='//libtl.com/sdk.js' data-zone='9798961' data-sdk='show_9798961'></script>
+
+  <!-- Telegram Web App Script -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --hint: #8b949e;
+      --primary: #3b82f6;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #eab308;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 15px 100px 15px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .container { max-width: 480px; margin: auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 16px;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+    }
+    .btn:disabled { background: #555; cursor: not-allowed; }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .balance { font-size: 36px; font-weight: bold; margin: 10px 0; }
+    .status-message {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 480px;
+      width: 90%;
+      padding: 12px;
+      border-radius: 10px;
+      display: none;
+      font-weight: 500;
+    }
+    .success { background: rgba(34,197,94,0.15); border-left: 5px solid var(--success); color: var(--success); }
+    .error { background: rgba(239,68,68,0.15); border-left: 5px solid var(--danger); color: var(--danger); }
+    .info { background: rgba(59,130,246,0.15); border-left: 5px solid var(--primary); color: var(--primary); }
+    footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+    }
+    footer button {
+      background: none;
+      border: none;
+      color: var(--hint);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    footer button.active { color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="home-view" class="card view">
+      <h1>CryptoFlow Income</h1>
+      <p>Watch ads and earn USDT instantly!</p>
+      <div class="balance" id="balanceDisplay">USDT 0.00</div>
+      <p><span id="adCountDisplay">0</span> Ads Watched | Today: <span id="dailyAdCountDisplay">0</span>/1000</p>
+      <button class="btn" id="rewardedBtn">Watch Ad (+0.01 USDT)</button>
+      <button class="btn btn-success" id="mainWithdrawBtn" disabled>Reach 10.00 USDT to Withdraw</button>
+    </div>
+
+    <div id="withdraw-view" class="card view" style="display:none;">
+      <h2>Withdraw</h2>
+      <div class="balance" id="withdrawBalanceDisplay">USDT 0.00</div>
+      <p>Minimum withdrawal: 10 USDT</p>
+      <input type="text" id="paymentAddress" placeholder="Your TRC20 Wallet Address" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#111;color:var(--text);" />
+      <button class="btn btn-success" id="finalWithdrawBtn" disabled>Withdraw</button>
+    </div>
+
+    <div id="referral-view" class="card view" style="display:none;">
+      <h2>Referrals</h2>
+      <p>Total Referrals: <span id="referralCountDisplay">0</span></p>
+      <p>Referral Earnings: <span id="referralBonusDisplay">USDT 0.00</span></p>
+      <p id="referralLink" style="word-break:break-word;background:#111;padding:10px;border-radius:8px;cursor:pointer;"></p>
+    </div>
+
+    <div class="status-message" id="statusMessage"></div>
+    <div class="card" id="adminPanel" style="display:none;"><h3>👑 Admin Panel</h3><p id="userInfo"></p></div>
+  </div>
+
+  <footer>
+    <button id="navHome" class="active">Home</button>
+    <button id="navWithdraw">Withdraw</button>
+    <button id="navRefer">Referrals</button>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const tg = window.Telegram.WebApp;
+
+      // Elements
+      const balanceDisplay = document.getElementById('balanceDisplay');
+      const adCountDisplay = document.getElementById('adCountDisplay');
+      const dailyAdCountDisplay = document.getElementById('dailyAdCountDisplay');
+      const rewardedBtn = document.getElementById('rewardedBtn');
+      const mainWithdrawBtn = document.getElementById('mainWithdrawBtn');
+      const withdrawBalanceDisplay = document.getElementById('withdrawBalanceDisplay');
+      const paymentAddressInput = document.getElementById('paymentAddress');
+      const finalWithdrawBtn = document.getElementById('finalWithdrawBtn');
+      const referralLinkDisplay = document.getElementById('referralLink');
+      const referralCountDisplay = document.getElementById('referralCountDisplay');
+      const referralBonusDisplay = document.getElementById('referralBonusDisplay');
+      const statusMessage = document.getElementById('statusMessage');
+      const adminPanel = document.getElementById('adminPanel');
+      const userInfoDisplay = document.getElementById('userInfo');
+
+      // Config
+      const ADMIN_ID = 5900340782;
+      const BOT_USERNAME = 'CryptoFlowIncomebot';
+      const WEBAPP_NAME = 'CryptoFlowIncomebot';
+      const WITHDRAW_THRESHOLD = 10;
+      const AD_REWARD_CENTS = 1;
+      const REFERRAL_BONUS_USDT = 0.5;
+      const DAILY_AD_LIMIT = 1000;
+
+      // State
+      let state = { balanceInCents: 0, totalAdCount: 0, dailyAdCount: 0, lastAdDate: null, referralCount: 0 };
+
+      const getToday = () => new Date().toISOString().split('T')[0];
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('cfIncomeState'));
+          if (saved) state = { ...state, ...saved };
+        } catch {}
+        if (state.lastAdDate !== getToday()) {
+          state.dailyAdCount = 0;
+          state.lastAdDate = getToday();
+          saveState();
+        }
+      }
+      function saveState() { localStorage.setItem('cfIncomeState', JSON.stringify(state)); }
+
+      function updateUI() {
+        const balanceUSDT = (state.balanceInCents / 100).toFixed(2);
+        balanceDisplay.textContent = `USDT ${balanceUSDT}`;
+        adCountDisplay.textContent = state.totalAdCount;
+        dailyAdCountDisplay.textContent = `${state.dailyAdCount}`;
+        withdrawBalanceDisplay.textContent = `USDT ${balanceUSDT}`;
+        referralCountDisplay.textContent = state.referralCount;
+        referralBonusDisplay.textContent = `USDT ${(state.referralCount * REFERRAL_BONUS_USDT).toFixed(2)}`;
+        mainWithdrawBtn.disabled = parseFloat(balanceUSDT) < WITHDRAW_THRESHOLD;
+        finalWithdrawBtn.disabled = parseFloat(balanceUSDT) < WITHDRAW_THRESHOLD;
+      }
+
+      function showStatus(msg, type = 'info') {
+        statusMessage.textContent = msg;
+        statusMessage.className = `status-message ${type}`;
+        statusMessage.style.display = 'block';
+        setTimeout(() => statusMessage.style.display = 'none', 4000);
+      }
+
+      function requestAd() {
+        if (state.dailyAdCount >= DAILY_AD_LIMIT) return showStatus('Daily ad limit reached', 'error');
+        showStatus('Loading ad...', 'info');
+        Promise.resolve(show_9798961()).then(() => {
+          state.totalAdCount++;
+          state.dailyAdCount++;
+          state.lastAdDate = getToday();
+          state.balanceInCents += AD_REWARD_CENTS;
+          saveState();
+          updateUI();
+          showStatus('+0.01 USDT added!', 'success');
+        }).catch(() => showStatus('Ad failed. Try again.', 'error'));
+      }
+
+      function handleWithdrawal() {
+        const balanceUSDT = (state.balanceInCents / 100).toFixed(2);
+        const wallet = paymentAddressInput.value.trim();
+        if (parseFloat(balanceUSDT) < WITHDRAW_THRESHOLD) return showStatus('Min 10 USDT required', 'error');
+        if (!wallet.startsWith('T') || wallet.length < 34) return showStatus('Invalid TRC20 address', 'error');
+        const user = tg.initDataUnsafe.user;
+        const msg = `--- Withdrawal Request ---\nUser: ${user.first_name} (@${user.username||'N/A'})\nID: ${user.id}\nAmount: ${balanceUSDT} USDT\nWallet: ${wallet}`;
+        tg.sendData(msg);
+        showStatus('Withdrawal request sent!', 'success');
+        state.balanceInCents = 0;
+        saveState();
+        updateUI();
+      }
+
+      function generateReferralLink() {
+        const user = tg.initDataUnsafe.user;
+        referralLinkDisplay.textContent = user ? `https://t.me/${BOT_USERNAME}/${WEBAPP_NAME}?startapp=ref${user.id}` : 'Referral unavailable';
+        referralLinkDisplay.onclick = () => {
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(referralLinkDisplay.textContent).then(() => showStatus('Link copied!', 'success'));
+          }
+        };
+      }
+
+      // Nav
+      function showView(id) {
+        document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+        document.getElementById(id).style.display = 'block';
+        document.querySelectorAll('footer button').forEach(b => b.classList.remove('active'));
+        const map = { 'home-view':'navHome','withdraw-view':'navWithdraw','referral-view':'navRefer' };
+        document.getElementById(map[id]).classList.add('active');
+      }
+
+      // Events
+      rewardedBtn.onclick = requestAd;
+      mainWithdrawBtn.onclick = () => showView('withdraw-view');
+      finalWithdrawBtn.onclick = handleWithdrawal;
+      document.getElementById('navHome').onclick = () => showView('home-view');
+      document.getElementById('navWithdraw').onclick = () => showView('withdraw-view');
+      document.getElementById('navRefer').onclick = () => showView('referral-view');
+
+      // Init
+      tg.ready(); tg.expand();
+      loadState(); updateUI(); generateReferralLink();
+      if (tg.initDataUnsafe.user && tg.initDataUnsafe.user.id === ADMIN_ID) {
+        adminPanel.style.display = 'block';
+        userInfoDisplay.textContent = `Welcome, Admin ${tg.initDataUnsafe.user.first_name} (@${tg.initDataUnsafe.user.username||'N/A'})`;
+      }
+    });
+  </script>
+</body>
+</html>
